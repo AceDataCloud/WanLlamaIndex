@@ -88,3 +88,17 @@ def test_requires_matching_wan_inputs(spec, respx_mock):
     with pytest.raises(ValueError, match="first-frame"):
         spec.wan_generate_video("Animate the frame", "wan2.6-i2v", 5)
     assert endpoint.call_count == 1
+
+
+async def test_native_tool_schemas():
+    tool_spec = WanToolSpec(api_token="fixture-application-key")
+    try:
+        tools = tool_spec.to_tool_list()
+        assert len(tools) == len(tool_spec.spec_functions)
+        for tool in tools:
+            schema = tool.metadata.get_parameters_dict()
+            assert schema["properties"]
+            assert not ({"api_token", "api_key", "token"} & schema["properties"].keys())
+    finally:
+        tool_spec.close()
+        await tool_spec.aclose()
