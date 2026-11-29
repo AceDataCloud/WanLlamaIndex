@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "llama-index-tools-wan-acedatacloud"
+version = "0.1.0"
+description = "Wan native tools for LlamaIndex by Ace Data Cloud"
+readme = "README.md"
+requires-python = ">=3.10,<4"
+license = "MIT"
+authors = [{ name = "Ace Data Cloud", email = "dev@acedata.cloud" }]
+dependencies = ["httpx>=0.28,<1", "llama-index-core>=0.14.25,<0.15"]
+
+[project.urls]
+Repository = "https://github.com/AceDataCloud/WanLlamaIndex"
+Issues = "https://github.com/AceDataCloud/WanLlamaIndex/issues"
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.22", "ruff>=0.11", "build>=1.2", "twine>=6"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["llama_index"]
+
+[tool.hatch.build.targets.sdist]
+include = ["llama_index/", "tests/", "examples/", "readme/", "README.md", "LICENSE", "pyproject.toml"]
+
+[tool.llamahub]
+contains_example = true
+import_path = "llama_index.tools.wan_acedatacloud"
+
+[tool.llamahub.class_authors]
+WanToolSpec = "acedatacloud-dev"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
