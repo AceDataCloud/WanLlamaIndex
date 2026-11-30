@@ -1,0 +1,65 @@
+name: Publish reviewed release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to publish to PyPI
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Verify the tag and build the distributions
+        run: |
+          python - <<'PY'
+          import os, tomllib
+          with open("pyproject.toml", "rb") as source:
+              version = tomllib.load(source)["project"]["version"]
+          if os.environ["RELEASE_TAG"] != "v" + version:
+              raise SystemExit("Release tag and project version differ")
+          PY
+          pip install -e ".[dev]"
+          pytest
+          python -m build
+          twine check dist/*
+      - name: Attach packages to the GitHub release
+        run: gh release upload "$RELEASE_TAG" dist/*.whl dist/*.tar.gz
+  publish-pypi:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: pypi
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.tag }}
+      DISTRIBUTION_STEM: llama_index_tools_wan_acedatacloud
+    steps:
+      - name: Verify the wheel and source archive from the selected release
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > release-metadata.json
+          jq -e --arg tag "$RELEASE_TAG" '.tag_name == $tag and .draft == false and .prerelease == false' release-metadata.json >/dev/null
+          prefix="$DISTRIBUTION_STEM-${RELEASE_TAG#v}"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$prefix-py3-none-any.whl" --pattern "$prefix.tar.gz" --dir dist
+          for asset in "$prefix-py3-none-any.whl" "$prefix.tar.gz"; do
+            digest="$(jq -er --arg name "$asset" '.assets[] | select(.name == $name) | .digest | select(test("^sha256:[0-9a-f]{64}$"))' release-metadata.json)"
+            printf '%s  %s\n' "${digest#sha256:}" "dist/$asset" | sha256sum -c -
+          done
+      - name: Publish using the existing organization publisher
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          password: ${{ secrets.PYPI_TOKEN }}
